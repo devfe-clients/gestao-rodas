@@ -1,0 +1,16 @@
+{
+  "source": "Jairo - Oficina workspace snapshot (7445d032); original code archive unavailable in current upload mount",
+  "capabilities": [
+    {"capability":"code and routes","source":"TanStack Start / Firebase / local adapter","outcome":"adapt to Ricardo Rodas e Pneus","status":"in_progress","next_action":"implement and verify preview"},
+    {"capability":"schema and records","source":"Firestore schema documentation; no record export","outcome":"new independent Firebase project; do not import Jairo customer data","status":"pending","next_action":"configure Ricardo Firebase; owner supplies initial data"},
+    {"capability":"auth identities and authorization","source":"Firebase custom claims; source server authenticator is a placeholder","outcome":"verify tokens and active server-owned membership; screens remain public, private data does not","status":"pending","next_action":"Firebase keys and owner-created accounts"},
+    {"capability":"uploaded bytes and R2 photos","source":"R2 signed uploads and browser image compression","outcome":"retain R2 provider without copying old credentials or file bytes","status":"pending","next_action":"implement private signed upload/read; configure Ricardo bucket and verify"},
+    {"capability":"OS printing and PDF endpoint","source":"/api/gerar-pdf with browser-supplied HTML","outcome":"printable Ricardo document; browser print-to-PDF; secure legacy endpoint cutover required","status":"pending","next_action":"verify printing; document PDF endpoint parity limitation"},
+    {"capability":"public scheduling","source":"/agendar and local agenda","outcome":"preserve page; public production submission requires abuse prevention","status":"pending","next_action":"configure App Check / rate limiting and verify"},
+    {"capability":"plate lookup","source":"source placeholder function, no detected provider","outcome":"manual vehicle registration","status":"pending","next_action":"choose authorized provider only if needed"},
+    {"capability":"backup, restore, LGPD","source":"client-local backup / export / deletion","outcome":"server-controlled production export and audited archival","status":"pending","next_action":"verify with configured Firebase"},
+    {"capability":"secrets and cutover","source":"Firebase / R2; no old env copied","outcome":"empty configuration example, Vercel target","status":"pending","next_action":"configure new environment values and deploy"},
+    {"capability":"schedules, external callbacks, payments","source":"no active cron / payment gateway integrations detected; payments are bookkeeping","outcome":"do not invent external integrations","status":"inspected","next_action":"confirm unknown external callers before cutover"},
+    {"capability":"verification","source":"new application","outcome":"preview CRUD + security unit tests; hosted checks pending credentials","status":"in_progress","next_action":"run tests and browser flows"}
+  ]
+}

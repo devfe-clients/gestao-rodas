@@ -1,0 +1,28 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { demoStore, type Store } from './demo';
+import { schemas, totals, type Collection, type RecordData } from './model';
+import { authHeaders, firebaseAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from './firebase-browser';
+type Action = 'save'|'delete'|'finalize'|'receive'|'convert';
+type Context = {data:Store;demo:boolean;ready:boolean;email:string;save:(c:Collection,r:RecordData)=>Promise<void>;action:(c:Collection,id:string,a:Action)=>Promise<void>;login:(email:string,password:string)=>Promise<void>;logout:()=>Promise<void>};
+const StoreContext=createContext<Context|null>(null);
+const key='ricardo-preview-v1';
+export function StoreProvider({children}:{children:ReactNode}){
+ const [data,setData]=useState<Store>(demoStore);const [demo,setDemo]=useState(true);const [ready,setReady]=useState(false);const [email,setEmail]=useState('');
+ async function refresh(){const h=await authHeaders();const response=await fetch('/api/public/data',{headers:h});if(!response.ok)throw new Error('Acesso ao Firebase recusado. Confira a conta e a configuração do servidor.');const remote=await response.json();setData({...Object.fromEntries(Object.keys(schemas).map(c=>[c,[]])),...remote} as Store);setDemo(false);}
+ useEffect(()=>{const stored=localStorage.getItem(key);if(stored){try{setData({...demoStore(),...JSON.parse(stored)});}catch{localStorage.removeItem(key);}}setReady(true);const auth=firebaseAuth();if(!auth)return;const unsub=onAuthStateChanged(auth,user=>{setEmail(user?.email??'');if(user)refresh().catch(e=>{setData(Object.fromEntries(Object.keys(schemas).map(c=>[c,[]])) as Store);setDemo(false);toast.error(e.message);});else{setData(demoStore());setDemo(true);}});return unsub;},[]);
+ useEffect(()=>{if(ready&&demo)localStorage.setItem(key,JSON.stringify(data));},[data,demo,ready]);
+ async function mutate(c:Collection,id:string,action:Action,value?:RecordData){
+  if(!demo){const response=await fetch('/api/public/data',{method:'POST',headers:{'Content-Type':'application/json',...await authHeaders()},body:JSON.stringify({collection:c,id,action,data:value})});if(!response.ok)throw new Error('Operação recusada pelo servidor. Confira os dados e as permissões.');await refresh();return;}
+  // Local preview simulation only: this adapter NEVER writes to Firebase.
+  const copy=structuredClone(data);const current=copy[c].find(r=>r.id===id);
+  if(action==='save'){const parsed={...schemas[c].parse(value),id} as RecordData;const previous=copy[c].find(r=>r.id===id);if(previous?.['finalizada'])throw new Error('OS finalizada não pode ser alterada.');if(c==='ordens'||c==='orcamentos'){const order=schemas.ordens.parse(parsed);Object.assign(parsed,totals(order.itens,order.desconto,order.sinal),{numero:previous?.['numero']??String(copy[c].length+1).padStart(4,'0'),emissao:previous?.['emissao']??new Date().toISOString().slice(0,10)});}copy[c]=[...copy[c].filter(r=>r.id!==id),parsed];}
+  if(action==='delete')copy[c]=copy[c].filter(r=>r.id!==id);
+  if(action==='finalize'&&current&&!current['finalizada']){const order=schemas.ordens.parse(current);const quantities=new Map<string,number>();for(const line of order.itens)if(line.produtoId)quantities.set(line.produtoId,(quantities.get(line.produtoId)??0)+line.quantidade);for(const [pid,q]of quantities){const p=copy.estoque.find(p=>p.id===pid);if(!p||Number(p['quantidade'])<q)throw new Error('Estoque insuficiente para finalizar.');p['quantidade']=Number(p['quantidade'])-q;}Object.assign(current,{status:'Pronta',finalizada:true});const t=totals(order.itens,order.desconto,order.sinal);copy.lancamentos.push({id:`os_${id}`,descricao:`OS ${current['numero']}`,tipo:'Receber',valor:t.restante,vencimento:order.previsao,status:t.restante===0?'Pago':'Pendente',pagamento:order.pagamento});}
+  if(action==='receive'&&current&&current['status']!=='Recebida'){const p=copy.estoque.find(p=>p.id===current['produtoId']);if(!p)throw new Error('Selecione um produto válido.');p['quantidade']=Number(p['quantidade'])+Number(current['quantidade']);current['status']='Recebida';copy.lancamentos.push({id:`compra_${id}`,descricao:current['descricao'],tipo:'Pagar',valor:current['valor'],vencimento:current['previsao'],status:'Pendente',pagamento:'PIX'});}
+  if(action==='convert'&&current&&!current['ordemId']){const oid=crypto.randomUUID();copy.ordens.push({...current,id:oid,numero:String(copy.ordens.length+1).padStart(4,'0'),status:'Aguardando'});current['ordemId']=oid;}
+  setData(copy);
+ }
+ return <StoreContext.Provider value={{data,demo,ready,email,save:(c,r)=>mutate(c,r.id,'save',r),action:(c,id,a)=>mutate(c,id,a),login:async(email,password)=>{const auth=firebaseAuth();if(!auth)throw new Error('Configure as variáveis públicas do Firebase para entrar.');await signInWithEmailAndPassword(auth,email,password);},logout:async()=>{const auth=firebaseAuth();if(auth)await signOut(auth);}}}>{children}</StoreContext.Provider>;
+}
+export function useStore(){const ctx=useContext(StoreContext);if(!ctx)throw new Error('StoreProvider ausente');return ctx;}
