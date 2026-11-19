@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // All production application access is mediated by the verified server API.
+  // Browser SDK writes, arbitrary authenticated users and public reads are denied.
+  match /{document=**} { allow read, write: if false; }
+ }
+}

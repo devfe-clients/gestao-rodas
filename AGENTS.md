@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep TanStack routes with a shared Ricardo shell and isolated domain modules; each content route owns metadata.
+- Firebase production writes go only through authenticated server routes and Firestore REST transactions; this keeps server authorization compatible with both preview Workers and Vercel.
+- Keep the local preview store physically separate from Firebase: public screens never imply public access to production data.
+- Server-owned Firestore membership is the source of permissions; verify Firebase JWT issuer, audience, expiry and verified email on every request.
+- Retain pinned TanStack dependencies; select Nitro Vercel outside Lovable and let Lovable's sandbox override its preview preset.
