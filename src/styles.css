@@ -162,7 +162,7 @@
  --muted: oklch(.95 .003 250); --muted-foreground: oklch(.56 .012 250); --accent: oklch(.955 .013 25); --accent-foreground: var(--primary);
  --border: oklch(.91 .004 250); --input: var(--border); --ring: var(--primary);
  --sidebar: oklch(.225 .008 255); --sidebar-foreground: oklch(.87 .003 250); --sidebar-border: oklch(.33 .007 255); --sidebar-accent: oklch(.3 .009 255);
- --success: oklch(.49 .12 160); --success-soft: oklch(.95 .025 155); --warning: oklch(.62 .13  seventy); --warning: oklch(.6 .13 65); --warning-soft: oklch(.975 .022 80); --info: oklch(.5 .12 240); --info-soft: oklch(.95 .022 240);
+ --success: oklch(.49 .12 160); --success-soft: oklch(.95 .025 155); --warning: oklch(.6 .13 65); --warning-soft: oklch(.975 .022 80); --info: oklch(.5 .12 240); --info-soft: oklch(.95 .022 240);
  --document-ink: oklch(.15 0 0); --document-paper: oklch(1 0 0); --document-line: oklch(.3 0 0);
 }
 @theme inline { --font-sans: 'Manrope',sans-serif; --font-display: 'Barlow',sans-serif; --color-success:var(--success); --color-warning:var(--warning); --color-info:var(--info); }
