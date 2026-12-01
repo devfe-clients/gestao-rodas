@@ -14,8 +14,15 @@ export function StoreProvider({children}:{children:ReactNode}){
  useEffect(()=>{localStorage.removeItem(key);const auth=firebaseAuth();if(!auth){setReady(true);return;}const unsub=onAuthStateChanged(auth,user=>{setEmail(user?.email??'');if(user)refresh().catch(e=>{setData(emptyStore());toast.error(e.message);}).finally(()=>setReady(true));else{setData(emptyStore());setReady(true);}});return unsub;},[]);
  useEffect(()=>{if(ready&&demo)localStorage.setItem(key,JSON.stringify(data));},[data,demo,ready]);
  async function mutate(c:Collection,id:string,action:Action,value?:RecordData){
-  if(!demo){const response=await fetch('/api/public/data',{method:'POST',headers:{'Content-Type':'application/json',...await authHeaders()},body:JSON.stringify({collection:c,id,action,data:value})});if(!response.ok)throw new Error('Operação recusada pelo servidor. Confira os dados e as permissões.');await refresh();return;}
-  // Local preview simulation only: this adapter NEVER writes to Firebase.
+  if(!demo){
+    const response=await fetch('/api/public/data',{method:'POST',headers:{'Content-Type':'application/json',...await authHeaders()},body:JSON.stringify({collection:c,id,action,data:value})});
+    if(!response.ok){
+      const errPayload = await response.json().catch(()=>({}));
+      throw new Error(errPayload.error || 'Operação recusada pelo servidor. Confira os dados e as permissões.');
+    }
+    await refresh();
+    return;
+  }
   const copy=structuredClone(data);const current=copy[c].find(r=>r.id===id);
   if(action==='save'){const parsed={...schemas[c].parse(value),id} as RecordData;const previous=copy[c].find(r=>r.id===id);if(previous?.['finalizada'])throw new Error('OS finalizada não pode ser alterada.');if(c==='ordens'||c==='orcamentos'){const order=schemas.ordens.parse(parsed);Object.assign(parsed,totals(order.itens,order.desconto,order.sinal),{numero:previous?.['numero']??String(copy[c].length+1).padStart(4,'0'),emissao:previous?.['emissao']??new Date().toISOString().slice(0,10)});}copy[c]=[...copy[c].filter(r=>r.id!==id),parsed];}
   if(action==='delete')copy[c]=copy[c].filter(r=>r.id!==id);

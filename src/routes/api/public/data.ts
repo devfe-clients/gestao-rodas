@@ -7,6 +7,11 @@ async function handler({request}:{request:Request}) {
    if(Number(request.headers.get('Content-Length')??0)>100000)return Response.json({error:'Solicitação muito grande.'},{status:413});
   }
   const {handleData}=await import('@/lib/ricardo/firebase.server');return Response.json(await handleData(request),{headers:{'Cache-Control':'private, no-store'}});
- } catch(error){console.error('Data operation failed',error instanceof Error?error.message:'unknown');return Response.json({error:'Operação recusada. Verifique sua conta, os dados e a configuração do Firebase.'},{status:403,headers:{'Cache-Control':'no-store'}});}
+ } catch(error){
+   const msg = error instanceof Error ? error.message : 'Operação recusada.';
+   console.error('Data operation failed:', msg);
+   const status = msg.includes('Entre na sua conta') || msg.includes('Sem permissão') || msg.includes('não cadastrado') ? 403 : 400;
+   return Response.json({ error: msg }, { status, headers: { 'Cache-Control': 'no-store' } });
+ }
 }
 export const Route=createFileRoute('/api/public/data')({server:{handlers:{GET:handler,POST:handler}}});

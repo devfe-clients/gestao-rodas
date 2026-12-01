@@ -204,10 +204,41 @@ export function DataPanel() {
             </option>
           ))}
         </select>
-        <div>
+        <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={exportarCliente}>
             <Download />
             Exportar dados do cliente
+          </Button>
+          <Button
+            variant="ghost"
+            className="text-destructive hover:bg-destructive/10"
+            onClick={async () => {
+              const cliente = store.data.clientes.find((c) => c.id === clienteId);
+              if (!cliente) {
+                toast.error('Selecione o cliente para anonimizar.');
+                return;
+              }
+              const confirma = confirm(
+                `Atenção: Os dados de ${String(cliente['nome'])} (telefone, documento, e-mail e endereço) serão permanentemente anonimizados para atender à LGPD. As ordens de serviço e o histórico fiscal serão preservados.\n\nDeseja continuar?`
+              );
+              if (!confirma) return;
+              try {
+                await store.save('clientes', {
+                  ...cliente,
+                  nome: `Cliente Anonimizado #${cliente.id.slice(0, 4)}`,
+                  telefone: '(00) 00000-0000',
+                  email: '',
+                  documento: 'ANONIMIZADO',
+                  endereco: 'Dados removidos a pedido do titular (LGPD)',
+                  observacoes: 'Anonimização realizada em ' + new Date().toLocaleDateString('pt-BR'),
+                });
+                toast.success('Dados pessoais do cliente foram anonimizados com sucesso.');
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            Anonimizar dados (LGPD)
           </Button>
         </div>
       </section>
