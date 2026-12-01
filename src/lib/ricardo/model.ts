@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const collections = ['clientes','veiculos','estoque','ordens','orcamentos','compras','lancamentos','agendamentos','usuarios','servicos','configuracoes'] as const;
+export const collections = ['clientes','veiculos','estoque','ordens','orcamentos','compras','lancamentos','agendamentos','usuarios','servicos','categorias','configuracoes'] as const;
 export type Collection = typeof collections[number];
 export type RecordData = { id: string; [key: string]: unknown };
 const text = z.string().trim().max(200);
@@ -7,7 +7,7 @@ const money = z.coerce.number().finite().min(0).max(1000000);
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const base = { id: id.optional() };
-export const productSchema = z.object({ ...base, nome: text.min(2), categoria: z.enum(['Pneu','Roda','Acessório']), codigo: text.default(''), marca: text.default(''), medida: text.default(''), aro: text.default(''), furacao: text.default(''), tala: text.default(''), acabamento: text.default(''), condicao: z.enum(['Novo','Usado','Remold','Reformado']).default('Novo'), dot: z.string().transform(v => v.replace(/\D/g, '')).refine(v => !v || v.length === 4, 'DOT deve conter 4 dígitos (ex: 3224 para sem. 32 de 2024)').refine(v => !v || (Number(v.slice(0,2)) >= 1 && Number(v.slice(0,2)) <= 53), 'Semana do DOT deve ser entre 01 e 53').default(''),
+export const productSchema = z.object({ ...base, nome: text.min(2), categoria: text.min(1), codigo: text.default(''), marca: text.default(''), medida: text.default(''), aro: text.default(''), furacao: text.default(''), tala: text.default(''), acabamento: text.default(''), condicao: z.enum(['Novo','Usado','Remold','Reformado']).default('Novo'), dot: z.string().transform(v => v.replace(/\D/g, '')).refine(v => !v || v.length === 4, 'DOT deve conter 4 dígitos (ex: 3224 para sem. 32 de 2024)').refine(v => !v || (Number(v.slice(0,2)) >= 1 && Number(v.slice(0,2)) <= 53), 'Semana do DOT deve ser entre 01 e 53').default(''),
  quantidade: z.coerce.number().int().min(0).max(100000), minimo: z.coerce.number().int().min(0).max(100000).default(4), custo: money, preco: money, localizacao: text.default(''), fornecedor: text.default('') });
 export const lineSchema = z.object({ produtoId: id.optional().or(z.literal('')), descricao: text.min(2), quantidade: z.coerce.number().int().min(1).max(999), valor: money });
 export const orderSchema = z.object({ ...base, clienteId: id, veiculoId: id, status: z.enum(['Aguardando','Em serviço','Pronta','Entregue']).default('Aguardando'), previsao: date, itens: z.array(lineSchema).min(1).max(100), sinal: money.default(0), desconto: money.default(0), observacoes: z.string().max(2000).default(''), checklist: z.record(z.boolean()).default({}), pagamento: z.enum(['PIX','Mercado Pago','Dinheiro','Cartão de Crédito']).default('PIX') });
@@ -20,6 +20,7 @@ export const schemas = {
  agendamentos: z.object({ ...base, nome: text.min(3), telefone: text.min(10), placa: text.min(7), servico: text.min(2), data: date, hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), status: z.enum(['Pendente','Confirmado','Cancelado']).default('Pendente') }),
  usuarios: z.object({ ...base, nome: text.min(3), email: z.string().email(), perfil: z.enum(['admin','administrativo','tecnico','mecanico']), ativo: z.boolean().default(true) }),
  servicos: z.object({ ...base, nome: text.min(2), valor: money }),
+ categorias: z.object({ ...base, nome: text.min(2) }),
  configuracoes: z.object({ ...base, nome: text.min(3), telefone: text, endereco: text, cnpj: text, avisoRetirada: z.coerce.number().int().min(1).max(365).default(30) })
 } satisfies Record<Collection,z.ZodTypeAny>;
 export function totals(items: z.infer<typeof lineSchema>[], discount=0, deposit=0) {
@@ -35,9 +36,9 @@ export const permissions: Record<string, readonly string[]> = {
  mecanico: ['veiculos','ordens','agendamentos']
 };
 export const readOnlyAccess: Record<string, readonly string[]> = {
- administrativo: ['estoque','configuracoes'],
- tecnico: ['configuracoes'],
- mecanico: ['clientes','estoque','configuracoes']
+ administrativo: ['estoque','categorias','configuracoes'],
+ tecnico: ['categorias','configuracoes'],
+ mecanico: ['clientes','estoque','categorias','configuracoes']
 };
 export function authorize(member: Record<string,unknown>, collection: Collection, action: string) {
  const perfil = typeof member['perfil'] === 'string' ? member['perfil'] : '';

@@ -18,6 +18,6 @@ export function demoStore(): Store { return {
  compras:[{id:'b1',descricao:'Reposição Michelin 205/55 R16',fornecedor:'Distribuidora Litoral',produtoId:'p2',quantidade:12,valor:4920,previsao:'2026-11-20',status:'Pedido'}],
  lancamentos:[{id:'f1',descricao:'OS 0001 · Marcos Oliveira',tipo:'Receber',valor:529.8,vencimento:'2026-11-18',status:'Pendente',pagamento:'PIX'},{id:'f2',descricao:'Reposição de pneus',tipo:'Pagar',valor:4920,vencimento:'2026-11-25',status:'Pendente',pagamento:'PIX'},{id:'f3',descricao:'OS 0003 · Carlos Ferreira',tipo:'Receber',valor:100,vencimento:'2026-11-17',status:'Pago',pagamento:'Dinheiro'}],
  agendamentos:[{id:'a1',nome:'Marcos Oliveira',telefone:'13998761234',placa:'FJK2A34',servico:'Troca de pneus',data:'2026-11-18',hora:'09:00',status:'Confirmado'},{id:'a2',nome:'Ana Paula Santos',telefone:'13997654321',placa:'GHT8B12',servico:'Reforma de rodas',data:'2026-11-18',hora:'14:00',status:'Pendente'}],
- usuarios: [], servicos:[{id:'s1',nome:'Montagem e balanceamento',valor:35},{id:'s2',nome:'Alinhamento',valor:90},{id:'s3',nome:'Reforma de roda',valor:180}],
+ usuarios: [], categorias: [], servicos:[{id:'s1',nome:'Montagem e balanceamento',valor:35},{id:'s2',nome:'Alinhamento',valor:90},{id:'s3',nome:'Reforma de roda',valor:180}],
  configuracoes:[{id:'empresa',nome:'Ricardo Rodas e Pneus',telefone:'(13) 99176-3273',endereco:'Av. Roberto de Almeida Vinhas, 5353 · Tupi · Praia Grande/SP',cnpj:'48.545.210/0001-91',avisoRetirada:30}]
 }; }

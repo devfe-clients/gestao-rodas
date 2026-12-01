@@ -71,7 +71,7 @@ export async function handleData(request:Request) {
    if(member['perfil']!=='admin')throw new Error('Somente o administrador pode ver o histórico.');
    return {auditoria:await db.recent('auditoria','data',100)};
   }
-  const data: Record<string,RecordData[]>={}; for(const c of Object.keys(schemas) as Collection[]){try{authorize(member,c,'read');const rows=await db.list(c);data[c]=c==='estoque'&&!['admin','tecnico'].includes(String(member['perfil']))?rows.map(p=>{const copia={...p};delete copia['custo'];return copia;}):rows;}catch(e){if((e as Error).message.startsWith('Sem permissão'))data[c]=[];else throw e;}}return data; }
+  const data: Record<string,RecordData[]>={}; await Promise.all((Object.keys(schemas) as Collection[]).map(async c=>{try{authorize(member,c,'read');const rows=await db.list(c);data[c]=c==='estoque'&&!['admin','tecnico'].includes(String(member['perfil']))?rows.map(p=>{const copia={...p};delete copia['custo'];return copia;}):rows;}catch(e){if((e as Error).message.startsWith('Sem permissão'))data[c]=[];else throw e;}}));return data; }
  const raw=await request.json(); const {operationSchema}=await import('./operations'); const input=operationSchema.parse(raw); authorize(member,input.collection,input.action);
  const c=input.collection; let id=input.id??crypto.randomUUID(); let novoUsuario=false;
  if(c==='usuarios'&&input.action==='save'){
@@ -87,7 +87,7 @@ export async function handleData(request:Request) {
  }
  return db.transaction(async tx=>{
   const old=await db.get(c,id,tx);const previous=old?record(old):null;const now=new Date().toISOString();let data:Record<string,unknown>;const extra:unknown[]=[];
-  if(input.action==='delete'){if(!previous)throw new Error('Registro não encontrado.');if(['ordens','lancamentos','estoque'].includes(c))throw new Error('Registros de estoque e financeiro devem ser preservados.');data={...previous,arquivado:true};}
+  if(input.action==='delete'){if(!previous)throw new Error('Registro não encontrado.');if(['ordens','lancamentos'].includes(c))throw new Error('Registros de OS e financeiro devem ser preservados.');if(c==='estoque'){const emCompra=(await db.list('compras')).some(x=>x['produtoId']===id&&x['status']==='Pedido');const emOS=(await db.list('ordens')).some(x=>x['finalizada']!==true&&Array.isArray(x['itens'])&&(x['itens'] as {produtoId?:string}[]).some(i=>i.produtoId===id));if(emCompra||emOS)throw new Error('Este produto está em uma compra pendente ou em uma OS em aberto. Conclua ou ajuste antes de excluir.');}if(c==='categorias'){if((await db.list('categorias')).length<=1)throw new Error('Mantenha ao menos uma categoria cadastrada.');const emUso=(await db.list('estoque')).filter(p=>p['categoria']===previous['nome']).length;if(emUso>0)throw new Error(`Há ${emUso} produto(s) nesta categoria. Mude-os de categoria antes de remover.`);}data={...previous,arquivado:true};}
   else if(input.action==='finalize') {
    if(c!=='ordens'||!previous)throw new Error('OS não encontrada.'); if(previous['finalizada']===true)return {writes:[],result:previous};
    const order=schemas.ordens.parse(previous); const lines=[];const quantities=new Map<string,number>();
@@ -105,7 +105,7 @@ export async function handleData(request:Request) {
    const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
   } else {
    data=schemas[c].parse({...input.data,id});
-   if(c==='usuarios'){if(!novoUsuario&&!await db.get('usuarios',id,tx))throw new Error('Para cadastrar um usuário novo, informe uma senha.');if(id===uid&&data['ativo']===false)throw new Error('Não é possível desativar a própria conta.');}
+   if(c==='categorias'){const todas=await db.list('categorias');if(todas.some(x=>x.id!==id&&String(x['nome']).toLowerCase()===String(data['nome']).toLowerCase()))throw new Error('Já existe uma categoria com este nome.');if(previous&&previous['nome']!==data['nome']){for(const p of (await db.list('estoque')).filter(p=>p['categoria']===previous['nome'])){const d=await db.get('estoque',p.id,tx);if(d)extra.push(db.write('estoque',p.id,{...record(d),categoria:data['nome']},d));}}}
    if(c==='estoque'&&previous&&data['quantidade']!==previous['quantidade']){authorize(member,c,'adjust');extra.push(db.write('movimentacoes',crypto.randomUUID(),{produtoId:id,quantidade:Number(data['quantidade'])-Number(previous['quantidade']),tipo:'ajuste',usuarioId:uid,data:now}));}
    if(c==='veiculos'&&!await db.get('clientes',String(data['clienteId']),tx))throw new Error('Cliente não encontrado.');
    if(c==='ordens'||c==='orcamentos'){

@@ -7,7 +7,7 @@ type Action = 'save'|'delete'|'finalize'|'receive'|'convert';
 type Context = {data:Store;demo:boolean;ready:boolean;email:string;save:(c:Collection,r:RecordData)=>Promise<void>;action:(c:Collection,id:string,a:Action)=>Promise<void>;login:(email:string,password:string)=>Promise<void>;logout:()=>Promise<void>;resetPassword:(email:string)=>Promise<void>;changePassword:(current:string,next:string)=>Promise<void>};
 const StoreContext=createContext<Context|null>(null);
 const key='ricardo-preview-v1';
-function emptyStore(): Store { return {clientes:[],veiculos:[],estoque:[],ordens:[],orcamentos:[],compras:[],lancamentos:[],agendamentos:[],usuarios:[],servicos:[],configuracoes:[]}; }
+function emptyStore(): Store { return {clientes:[],veiculos:[],estoque:[],ordens:[],orcamentos:[],compras:[],lancamentos:[],agendamentos:[],usuarios:[],servicos:[],categorias:[],configuracoes:[]}; }
 export function StoreProvider({children}:{children:ReactNode}){
  const [data,setData]=useState<Store>(emptyStore);const [demo,setDemo]=useState(false);const [ready,setReady]=useState(false);const [email,setEmail]=useState('');
  async function refresh(){const h=await authHeaders();const response=await fetch('/api/public/data',{headers:h});if(!response.ok)throw new Error('Acesso ao Firebase recusado. Confira a conta e a configuração do servidor.');const remote=await response.json();setData({...Object.fromEntries(Object.keys(schemas).map(c=>[c,[]])),...remote} as Store);setDemo(false);}
