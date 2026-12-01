@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 let authInstance: ReturnType<typeof getAuth> | undefined;
 export function firebaseAuth() {
  if(typeof window === 'undefined') return undefined;
@@ -10,4 +10,4 @@ export function firebaseAuth() {
  return authInstance;
 }
 export async function authHeaders(): Promise<Record<string,string>> { const auth=firebaseAuth(); const token=await auth?.currentUser?.getIdToken(); return token?{Authorization:`Bearer ${token}`} : {}; }
-export { signInWithEmailAndPassword, signOut, onAuthStateChanged };
+export { signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider };
