@@ -12,7 +12,7 @@ function config(): Config {
 async function accessToken(c: Config) {
  if(cachedToken?.project===c.project && cachedToken.expires>Date.now()) return cachedToken.value;
  const key=await importPKCS8(c.privateKey,'RS256');
- const assertion=await new SignJWT({scope:'https://www.googleapis.com/auth/datastore'}).setProtectedHeader({alg:'RS256'}).setIssuer(c.email).setAudience('https://oauth2.googleapis.com/token').setIssuedAt().setExpirationTime('1h').sign(key);
+ const assertion=await new SignJWT({scope:'https://www.googleapis.com/auth/cloud-platform'}).setProtectedHeader({alg:'RS256'}).setIssuer(c.email).setAudience('https://oauth2.googleapis.com/token').setIssuedAt().setExpirationTime('1h').sign(key);
  const res=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});
  if(!res.ok) throw new Error('Falha na conexão segura com Firebase.');
  const data=await res.json() as {access_token:string;expires_in:number}; cachedToken={value:data.access_token,expires:Date.now()+(data.expires_in-60)*1000,project:c.project}; return data.access_token;
@@ -33,12 +33,33 @@ class Firestore {
  write(c:string,id:string,data:Record<string,unknown>,existing?:Doc|null){return {update:{name:`${this.root}/${c}/${id}`,fields:fields(data)},currentDocument:existing?.updateTime?{updateTime:existing.updateTime}:{exists:false}};}
  async transaction<T>(fn:(tx:string)=>Promise<{writes:unknown[];result:T}>):Promise<T>{const start=await this.call(':beginTransaction',{method:'POST',body:JSON.stringify({options:{readWrite:{}}})});const tx=start.transaction;try{const {writes,result}=await fn(tx);await this.call(':commit',{method:'POST',body:JSON.stringify({transaction:tx,writes})});return result;}catch(e){await this.call(':rollback',{method:'POST',body:JSON.stringify({transaction:tx})}).catch(()=>undefined);throw e;}}
 }
+async function identityCall(db:Firestore,path:string,body:unknown){
+ const r=await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${db.c.project}${path}`,{method:'POST',headers:{Authorization:`Bearer ${db.token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const json=await r.json().catch(()=>({})) as {localId?:string;users?:{localId?:string}[];error?:{message?:string}};
+ return {ok:r.ok,json};
+}
+async function setAuthPassword(db:Firestore,uid:string,password:string,name?:string){
+ const r=await identityCall(db,'/accounts:update',{localId:uid,password,emailVerified:true,...(name?{displayName:name}:{})});
+ if(!r.ok){console.error('Identity Toolkit update failed',r.json.error?.message);throw new Error('Não foi possível definir a senha.');}
+}
+async function provisionAuthUser(db:Firestore,email:string,name:string,password:string):Promise<string>{
+ const created=await identityCall(db,'/accounts',{email,password,displayName:name,emailVerified:true});
+ if(created.ok&&created.json.localId)return created.json.localId;
+ const reason=created.json.error?.message??'';
+ if(reason!=='EMAIL_EXISTS'){console.error('Identity Toolkit create failed',reason);throw new Error('Não foi possível criar o acesso deste usuário.');}
+ const found=await identityCall(db,'/accounts:lookup',{email:[email]});
+ const existing=found.json.users?.[0]?.localId;
+ if(!existing)throw new Error('Já existe uma conta com este e-mail.');
+ if(await db.get('usuarios',existing))throw new Error('Já existe um usuário cadastrado com este e-mail.');
+ await setAuthPassword(db,existing,password,name);
+ return existing;
+}
 export async function requestContext(request:Request) {
  const c=config(); const token=request.headers.get('Authorization')?.replace(/^Bearer /,''); if(!token)throw new Error('Entre na sua conta para acessar dados reais.');
  const {payload}=await jwtVerify(token,keys,{issuer:`https://securetoken.google.com/${c.project}`,audience:c.project,algorithms:['RS256']});
  if(!payload.sub || payload['email_verified']!==true)throw new Error('Conta não verificada.');
  const db=new Firestore(c,await accessToken(c)); const user=await db.get('usuarios',payload.sub); if(!user)throw new Error('Usuário não cadastrado pela administração.');
- const member=record(user); if(member['ativo']!==true)throw new Error('Conta desativada.');
+ const member=record(user); if(member['ativo']!==true||member['arquivado']===true)throw new Error('Conta desativada.');
  // Membership is re-read on every request, so frontend claims never grant access.
  return {db,member,uid:payload.sub};
 }
@@ -46,7 +67,18 @@ export async function handleData(request:Request) {
  const {db,member,uid}=await requestContext(request);
  if(request.method==='GET') { const data: Record<string,RecordData[]>={}; for(const c of Object.keys(schemas) as Collection[]){try{authorize(member,c,'read');data[c]=await db.list(c);}catch(e){if((e as Error).message.startsWith('Sem permissão'))data[c]=[];else throw e;}}return data; }
  const raw=await request.json(); const {operationSchema}=await import('./operations'); const input=operationSchema.parse(raw); authorize(member,input.collection,input.action);
- const c=input.collection; const id=input.id??crypto.randomUUID();
+ const c=input.collection; let id=input.id??crypto.randomUUID(); let novoUsuario=false;
+ if(c==='usuarios'&&input.action==='save'){
+  const dados=(input.data??{}) as Record<string,unknown>;
+  const senha=typeof dados['senha']==='string'?dados['senha']:'';
+  if(senha){
+   if(member['perfil']!=='admin')throw new Error('Somente o administrador pode definir senhas.');
+   if(senha.length<8||senha.length>128)throw new Error('A senha precisa ter entre 8 e 128 caracteres.');
+   const u=schemas.usuarios.parse({...dados,id});
+   if(await db.get('usuarios',id))await setAuthPassword(db,id,senha);
+   else{id=await provisionAuthUser(db,u.email,u.nome,senha);novoUsuario=true;}
+  }
+ }
  return db.transaction(async tx=>{
   const old=await db.get(c,id,tx);const previous=old?record(old):null;const now=new Date().toISOString();let data:Record<string,unknown>;const extra:unknown[]=[];
   if(input.action==='delete'){if(!previous)throw new Error('Registro não encontrado.');if(['ordens','lancamentos','estoque'].includes(c))throw new Error('Registros de estoque e financeiro devem ser preservados.');data={...previous,arquivado:true};}
@@ -67,7 +99,7 @@ export async function handleData(request:Request) {
    const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
   } else {
    data=schemas[c].parse({...input.data,id});
-   if(c==='usuarios'){if(!await db.get('usuarios',id,tx))throw new Error('Crie a identidade Firebase e o cadastro inicial com o script administrativo.');if(id===uid&&data['ativo']===false)throw new Error('Não é possível desativar a própria conta.');}
+   if(c==='usuarios'){if(!novoUsuario&&!await db.get('usuarios',id,tx))throw new Error('Para cadastrar um usuário novo, informe uma senha.');if(id===uid&&data['ativo']===false)throw new Error('Não é possível desativar a própria conta.');}
    if(c==='estoque'&&previous&&data['quantidade']!==previous['quantidade']){authorize(member,c,'adjust');extra.push(db.write('movimentacoes',crypto.randomUUID(),{produtoId:id,quantidade:Number(data['quantidade'])-Number(previous['quantidade']),tipo:'ajuste',usuarioId:uid,data:now}));}
    if(c==='veiculos'&&!await db.get('clientes',String(data['clienteId']),tx))throw new Error('Cliente não encontrado.');
    if(c==='ordens'||c==='orcamentos'){
