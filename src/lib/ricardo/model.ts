@@ -7,7 +7,8 @@ const money = z.coerce.number().finite().min(0).max(1000000);
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const base = { id: id.optional() };
-export const productSchema = z.object({ ...base, nome: text.min(2), categoria: z.enum(['Pneu','Roda','Acessório']), codigo: text.default(''), marca: text.default(''), medida: text.default(''), aro: text.default(''), furacao: text.default(''), tala: text.default(''), acabamento: text.default(''), condicao: z.enum(['Novo','Usado','Remold','Reformado']).default('Novo'), dot: z.string().regex(/^(\d{2}(?:\d{2}))?$/).refine(v => !v || (Number(v.slice(0,2)) >= 1 && Number(v.slice(0,2)) <= 53), 'Semana DOT inválida').default(''), quantidade: z.coerce.number().int().min(0).max(100000), minimo: z.coerce.number().int().min(0).max(100000).default(4), custo: money, preco: money, localizacao: text.default(''), fornecedor: text.default('') });
+export const productSchema = z.object({ ...base, nome: text.min(2), categoria: z.enum(['Pneu','Roda','Acessório']), codigo: text.default(''), marca: text.default(''), medida: text.default(''), aro: text.default(''), furacao: text.default(''), tala: text.default(''), acabamento: text.default(''), condicao: z.enum(['Novo','Usado','Remold','Reformado']).default('Novo'), dot: z.string().transform(v => v.replace(/\D/g, '')).refine(v => !v || v.length === 4, 'DOT deve conter 4 dígitos (ex: 3224 para sem. 32 de 2024)').refine(v => !v || (Number(v.slice(0,2)) >= 1 && Number(v.slice(0,2)) <= 53), 'Semana do DOT deve ser entre 01 e 53').default(''),
+ quantidade: z.coerce.number().int().min(0).max(100000), minimo: z.coerce.number().int().min(0).max(100000).default(4), custo: money, preco: money, localizacao: text.default(''), fornecedor: text.default('') });
 export const lineSchema = z.object({ produtoId: id.optional().or(z.literal('')), descricao: text.min(2), quantidade: z.coerce.number().int().min(1).max(999), valor: money });
 export const orderSchema = z.object({ ...base, clienteId: id, veiculoId: id, status: z.enum(['Aguardando','Em serviço','Pronta','Entregue']).default('Aguardando'), previsao: date, itens: z.array(lineSchema).min(1).max(100), sinal: money.default(0), desconto: money.default(0), observacoes: z.string().max(2000).default(''), checklist: z.record(z.boolean()).default({}), pagamento: z.enum(['PIX','Mercado Pago','Dinheiro','Cartão de Crédito']).default('PIX') });
 export const schemas = {
@@ -39,4 +40,14 @@ export function authorize(member: Record<string,unknown>, collection: Collection
 }
 export const business = { nome: 'Ricardo Rodas e Pneus', cnpj: '48.545.210/0001-91', endereco: 'Av. Roberto de Almeida Vinhas, 5353 · Tupi · Praia Grande/SP', telefone: '(13) 99176-3273', telefone2: '(13) 97824-9141', avisoRetirada: 30 };
 export function moneyBR(v: unknown) { return Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+
+export function dataBR(iso?: unknown): string {
+  if (!iso || typeof iso !== 'string') return '—';
+  const clean = iso.split('T')[0] ?? '';
+  const [year, month, day] = clean.split('-');
+  if (year && month && day && year.length === 4) {
+    return `${day}/${month}/${year}`;
+  }
+  return clean;
+}
 export function routeHead(title: string, description: string) { return { meta: [{title: `${title} | Ricardo Rodas e Pneus`},{name:'description',content:description},{property:'og:title',content:`${title} | Ricardo Rodas e Pneus`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}] }; }
