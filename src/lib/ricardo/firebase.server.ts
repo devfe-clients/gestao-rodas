@@ -30,6 +30,7 @@ class Firestore {
  async call(path:string,init:RequestInit={}) { const r=await fetch(`https://firestore.googleapis.com/v1/${this.root}${path}`,{...init,headers:{Authorization:`Bearer ${this.token}`,'Content-Type':'application/json',...init.headers}}); if(r.status===404)return null; if(!r.ok){console.error('Firestore request failed',r.status);throw new Error('Não foi possível concluir a operação no Firebase.');} return r.json(); }
  async get(c:string,id:string,transaction?:string):Promise<Doc|null>{return this.call(`/${c}/${id}${transaction?`?transaction=${encodeURIComponent(transaction)}`:''}`);}
  async list(c:string):Promise<RecordData[]>{let next='';const out:RecordData[]=[];do{const r=await this.call(`/${c}?pageSize=300${next?`&pageToken=${encodeURIComponent(next)}`:''}`);out.push(...((r?.documents??[]) as Doc[]).map(record));next=r?.nextPageToken??'';}while(next);return out.filter(r=>r['arquivado']!==true);}
+ async recent(c:string,field:string,limit:number):Promise<RecordData[]>{const r=await this.call(':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:{from:[{collectionId:c}],orderBy:[{field:{fieldPath:field},direction:'DESCENDING'}],limit}})}) as {document?:Doc}[]|null;return (r??[]).flatMap(x=>x.document?[record(x.document)]:[]);}
  write(c:string,id:string,data:Record<string,unknown>,existing?:Doc|null){return {update:{name:`${this.root}/${c}/${id}`,fields:fields(data)},currentDocument:existing?.updateTime?{updateTime:existing.updateTime}:{exists:false}};}
  async transaction<T>(fn:(tx:string)=>Promise<{writes:unknown[];result:T}>):Promise<T>{const start=await this.call(':beginTransaction',{method:'POST',body:JSON.stringify({options:{readWrite:{}}})});const tx=start.transaction;try{const {writes,result}=await fn(tx);await this.call(':commit',{method:'POST',body:JSON.stringify({transaction:tx,writes})});return result;}catch(e){await this.call(':rollback',{method:'POST',body:JSON.stringify({transaction:tx})}).catch(()=>undefined);throw e;}}
 }
@@ -65,7 +66,12 @@ export async function requestContext(request:Request) {
 }
 export async function handleData(request:Request) {
  const {db,member,uid}=await requestContext(request);
- if(request.method==='GET') { const data: Record<string,RecordData[]>={}; for(const c of Object.keys(schemas) as Collection[]){try{authorize(member,c,'read');data[c]=await db.list(c);}catch(e){if((e as Error).message.startsWith('Sem permissão'))data[c]=[];else throw e;}}return data; }
+ if(request.method==='GET') {
+  if(new URL(request.url).searchParams.get('recurso')==='auditoria'){
+   if(member['perfil']!=='admin')throw new Error('Somente o administrador pode ver o histórico.');
+   return {auditoria:await db.recent('auditoria','data',100)};
+  }
+  const data: Record<string,RecordData[]>={}; for(const c of Object.keys(schemas) as Collection[]){try{authorize(member,c,'read');const rows=await db.list(c);data[c]=c==='estoque'&&!['admin','tecnico'].includes(String(member['perfil']))?rows.map(p=>{const copia={...p};delete copia['custo'];return copia;}):rows;}catch(e){if((e as Error).message.startsWith('Sem permissão'))data[c]=[];else throw e;}}return data; }
  const raw=await request.json(); const {operationSchema}=await import('./operations'); const input=operationSchema.parse(raw); authorize(member,input.collection,input.action);
  const c=input.collection; let id=input.id??crypto.randomUUID(); let novoUsuario=false;
  if(c==='usuarios'&&input.action==='save'){

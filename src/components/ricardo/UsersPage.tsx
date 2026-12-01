@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useStore } from '@/lib/ricardo/store';
 import type { RecordData } from '@/lib/ricardo/model';
 import { PageHeading } from './Page';
+import { AuditPanel, DataPanel, PermissionsPanel } from './UsersPanels';
 
 const perfis: Record<string, string> = {
   admin: 'Administrador',
@@ -38,6 +39,7 @@ export function UsersPage() {
   const store = useStore();
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
+  const [aba, setAba] = useState('Usuários');
   const usuarios = [...store.data.usuarios].sort((a, b) =>
     String(a['nome'] ?? '').localeCompare(String(b['nome'] ?? '')),
   );
@@ -93,6 +95,14 @@ export function UsersPage() {
     }
   }
 
+  if (usuarios.length === 0)
+    return (
+      <div className="empty-state">
+        <h1>Acesso restrito</h1>
+        <p>Somente o administrador pode ver esta tela.</p>
+      </div>
+    );
+
   return (
     <>
       <PageHeading
@@ -106,6 +116,22 @@ export function UsersPage() {
           </Button>
         }
       />
+      <div className="section-tabs">
+        {['Usuários', 'Permissões', 'Histórico', 'Dados e backup'].map((nome) => (
+          <Button
+            key={nome}
+            variant="ghost"
+            className={aba === nome ? 'selected' : ''}
+            onClick={() => setAba(nome)}
+          >
+            {nome}
+          </Button>
+        ))}
+      </div>
+      {aba === 'Permissões' && <PermissionsPanel />}
+      {aba === 'Histórico' && <AuditPanel />}
+      {aba === 'Dados e backup' && <DataPanel />}
+      {aba === 'Usuários' && (
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -141,6 +167,7 @@ export function UsersPage() {
           </tbody>
         </table>
       </div>
+      )}
 
       <Dialog
         open={form !== null}

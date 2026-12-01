@@ -34,8 +34,16 @@ export const permissions: Record<string, readonly string[]> = {
  tecnico: ['clientes','veiculos','estoque','ordens','orcamentos','compras','agendamentos','servicos'],
  mecanico: ['veiculos','ordens','agendamentos']
 };
+export const readOnlyAccess: Record<string, readonly string[]> = {
+ administrativo: ['estoque','configuracoes'],
+ tecnico: ['configuracoes'],
+ mecanico: ['clientes','estoque','configuracoes']
+};
 export function authorize(member: Record<string,unknown>, collection: Collection, action: string) {
- if(member['ativo'] !== true || typeof member['perfil'] !== 'string' || !permissions[member['perfil']]?.includes(collection)) throw new Error('Sem permissão para esta ação.');
+ const perfil = typeof member['perfil'] === 'string' ? member['perfil'] : '';
+ const write = permissions[perfil]?.includes(collection) === true;
+ const allowed = action === 'read' ? write || readOnlyAccess[perfil]?.includes(collection) === true : write;
+ if(member['ativo'] !== true || !allowed) throw new Error('Sem permissão para esta ação.');
  if(['delete','adjust'].includes(action) && member['perfil'] !== 'admin') throw new Error('Somente o administrador pode realizar esta ação.');
 }
 export const business = { nome: 'Ricardo Rodas e Pneus', cnpj: '48.545.210/0001-91', endereco: 'Av. Roberto de Almeida Vinhas, 5353 · Tupi · Praia Grande/SP', telefone: '(13) 99176-3273', telefone2: '(13) 97824-9141', avisoRetirada: 30 };
