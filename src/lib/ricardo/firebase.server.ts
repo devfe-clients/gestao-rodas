@@ -120,14 +120,14 @@ export async function handleData(request:Request) {
    if(c==='veiculos'){if(!await db.get('clientes',String(data['clienteId']),tx))throw new Error('Cliente não encontrado.');const duplicada=(await db.list('veiculos')).find(v=>v.id!==id&&v['placa']===data['placa']);if(duplicada){const dono=await db.get('clientes',String(duplicada['clienteId']));throw new Error(`Placa ${String(data['placa'])} já cadastrada${dono?` para ${String(record(dono)['nome'])}`:''}.`);}}
    if(c==='ordens'||c==='orcamentos'){
     if(previous?.['finalizada'])throw new Error('OS finalizada não pode ser alterada.');const o=schemas.ordens.parse(data);const customer=await db.get('clientes',o.clienteId,tx);const vehicle=await db.get('veiculos',o.veiculoId,tx);if(!customer||!vehicle||record(vehicle)['clienteId']!==o.clienteId)throw new Error('Cliente e veículo incompatíveis.');
-    const lines=[];for(const i of o.itens){if(i.produtoId){const p=await db.get('estoque',i.produtoId,tx);if(!p)throw new Error('Produto inexistente.');const product=schemas.estoque.parse(record(p));lines.push({...i,valor:product.preco,descricao:product.nome});}else{if(member['perfil']==='mecanico')throw new Error('Preço de serviço requer responsável autorizado.');lines.push(i);}}
+    const lines=[];for(const i of o.itens){if(i.produtoId){const p=await db.get('estoque',i.produtoId,tx);if(!p)throw new Error('Produto inexistente.');const product=schemas.estoque.parse(record(p));lines.push({...i,valor:product.preco,descricao:product.nome});}else{if(i.tipo==='produto')throw new Error('Selecione o produto do estoque em cada linha de produto.');if(member['perfil']==='mecanico')throw new Error('Preço de serviço requer responsável autorizado.');lines.push(i);}}
     data={...data,itens:lines,...totals(lines,o.desconto,o.sinal),status:previous?.['status']??'Aguardando'};
     if(!old){const counter=await db.get('contadores',c,tx);const n=Number(counter?record(counter)['valor']:0)+1;extra.push(db.write('contadores',c,{valor:n},counter));data['numero']=String(n).padStart(4,'0');}
    }
    if(c==='compras'&&data['status']==='Recebida'&&previous?.['status']!=='Recebida')throw new Error('Use a operação de recebimento.');
    if(c==='compras'&&previous?.['status']==='Recebida')throw new Error('Compra recebida não pode ser alterada.');
   }
-  data={...data,criadoEm:previous?.['criadoEm']??now,criadoPor:previous?.['criadoPor']??uid,atualizadoEm:now,atualizadoPor:uid};
+  data={...(previous??{}),...data,criadoEm:previous?.['criadoEm']??now,criadoPor:previous?.['criadoPor']??uid,atualizadoEm:now,atualizadoPor:uid};
   extra.push(db.write(c,id,data,old));extra.push(db.write('auditoria',crypto.randomUUID(),{colecao:c,registroId:id,acao:input.action,usuarioId:uid,data:now}));return {writes:extra,result:{...data,id}};
  });
 }
