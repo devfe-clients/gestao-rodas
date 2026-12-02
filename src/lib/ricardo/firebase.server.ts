@@ -64,6 +64,16 @@ export async function requestContext(request:Request) {
  // Membership is re-read on every request, so frontend claims never grant access.
  return {db,member,uid:payload.sub};
 }
+export async function readOrderDocument(request: Request, id: string) {
+ const {checkDocumentAccess,validateDocumentRecords,PdfRequestError}=await import('./order-document');
+ const {db,member}=await requestContext(request);
+ checkDocumentAccess(member);
+ const doc=await db.get('ordens',id);
+ if(!doc)throw new PdfRequestError('OS não encontrada.',404);
+ const order=record(doc);const parsed=schemas.ordens.parse(order);
+ const [customer,vehicle,settings]=await Promise.all([db.get('clientes',parsed.clienteId),db.get('veiculos',parsed.veiculoId),db.list('configuracoes')]);
+ return validateDocumentRecords({order,customer:customer?record(customer):undefined,vehicle:vehicle?record(vehicle):undefined,config:settings[0]});
+}
 export async function handleData(request:Request) {
  const {db,member,uid}=await requestContext(request);
  if(request.method==='GET') {

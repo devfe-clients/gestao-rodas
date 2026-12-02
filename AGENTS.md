@@ -35,3 +35,4 @@ use the editor.
 - Keep the local preview store physically separate from Firebase: public screens never imply public access to production data.
 - Server-owned Firestore membership is the source of permissions; verify Firebase JWT issuer, audience, expiry and verified email on every request.
 - Retain pinned TanStack dependencies; select Nitro Vercel outside Lovable and let Lovable's sandbox override its preview preset.
+- Generate OS downloads with pdf-lib in an authenticated server route from persisted Firebase records, never browser HTML or supplied totals; this avoids native Chromium dependencies on preview and Vercel.
