@@ -111,8 +111,14 @@ export async function handleData(request:Request) {
    const purchase=schemas.compras.parse(previous);const p=await db.get('estoque',purchase.produtoId,tx);if(!p)throw new Error('Produto não encontrado.');const product=schemas.estoque.parse(record(p));data={...previous,status:'Recebida'};
    extra.push(db.write('estoque',purchase.produtoId,{...product,quantidade:product.quantidade+purchase.quantidade},p));extra.push(db.write('movimentacoes',crypto.randomUUID(),{produtoId:purchase.produtoId,compraId:id,quantidade:purchase.quantidade,tipo:'entrada',usuarioId:uid,data:now}));extra.push(db.write('lancamentos',`compra_${id}`,{descricao:purchase.descricao,tipo:'Pagar',valor:purchase.valor,vencimento:purchase.previsao,status:'Pendente',criadoEm:now}));
   } else if(input.action==='convert') {
-   if(c!=='orcamentos'||!previous)throw new Error('Orçamento não encontrado.');if(previous['ordemId'])return {writes:[],result:previous};
-   const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
+   if(!previous)throw new Error('Registro não encontrado.');
+   if(c==='orcamentos'){
+    if(previous['ordemId'])return {writes:[],result:previous};
+    const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
+   }else if(c==='ordens'){
+    if(previous['finalizada'])throw new Error('OS finalizada não pode ser convertida em orçamento.');
+    const counter=await db.get('contadores','orcamentos',tx);const n=Number(counter?record(counter)['valor']:0)+1;const quoteId=crypto.randomUUID();extra.push(db.write('contadores','orcamentos',{valor:n},counter));extra.push(db.write('orcamentos',quoteId,{...schemas.ordens.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid}));extra.push(db.delete('ordens',id,previous));data={id:quoteId};
+   }else throw new Error('Ação inválida para esta coleção.');
   } else {
    data=schemas[c].parse({...input.data,id});
    if(c==='categorias'){const todas=await db.list('categorias');if(todas.some(x=>x.id!==id&&String(x['nome']).toLowerCase()===String(data['nome']).toLowerCase()))throw new Error('Já existe uma categoria com este nome.');if(previous&&previous['nome']!==data['nome']){for(const p of (await db.list('estoque')).filter(p=>p['categoria']===previous['nome'])){const d=await db.get('estoque',p.id,tx);if(d)extra.push(db.write('estoque',p.id,{...record(d),categoria:data['nome']},d));}}}

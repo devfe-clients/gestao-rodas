@@ -26,6 +26,7 @@ import { Route as TermosRouteImport } from './routes/termos'
 import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as ApiOsPdfRouteImport } from './routes/api/os-pdf'
+import { Route as ClientesIdRouteImport } from './routes/clientes_.$id'
 import { Route as OsIdRouteImport } from './routes/os_.$id'
 import { Route as ApiPublicDataRouteImport } from './routes/api/public/data'
 
@@ -114,6 +115,11 @@ const ApiOsPdfRoute = ApiOsPdfRouteImport.update({
   path: '/api/os-pdf',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClientesIdRoute = ClientesIdRouteImport.update({
+  id: '/clientes_/$id',
+  path: '/clientes/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OsIdRoute = OsIdRouteImport.update({
   id: '/os_/$id',
   path: '/os/$id',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/usuarios': typeof UsuariosRoute
   '/veiculos': typeof VeiculosRoute
   '/api/os-pdf': typeof ApiOsPdfRoute
+  '/clientes/$id': typeof ClientesIdRoute
   '/os/$id': typeof OsIdRoute
   '/api/public/data': typeof ApiPublicDataRoute
 }
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/usuarios': typeof UsuariosRoute
   '/veiculos': typeof VeiculosRoute
   '/api/os-pdf': typeof ApiOsPdfRoute
+  '/clientes/$id': typeof ClientesIdRoute
   '/os/$id': typeof OsIdRoute
   '/api/public/data': typeof ApiPublicDataRoute
 }
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/usuarios': typeof UsuariosRoute
   '/veiculos': typeof VeiculosRoute
   '/api/os-pdf': typeof ApiOsPdfRoute
+  '/clientes_/$id': typeof ClientesIdRoute
   '/os_/$id': typeof OsIdRoute
   '/api/public/data': typeof ApiPublicDataRoute
 }
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/veiculos'
     | '/api/os-pdf'
+    | '/clientes/$id'
     | '/os/$id'
     | '/api/public/data'
   fileRoutesByTo: FileRoutesByTo
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/veiculos'
     | '/api/os-pdf'
+    | '/clientes/$id'
     | '/os/$id'
     | '/api/public/data'
   id:
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/veiculos'
     | '/api/os-pdf'
+    | '/clientes_/$id'
     | '/os_/$id'
     | '/api/public/data'
   fileRoutesById: FileRoutesById
@@ -273,6 +285,7 @@ export interface RootRouteChildren {
   UsuariosRoute: typeof UsuariosRoute
   VeiculosRoute: typeof VeiculosRoute
   ApiOsPdfRoute: typeof ApiOsPdfRoute
+  ClientesIdRoute: typeof ClientesIdRoute
   OsIdRoute: typeof OsIdRoute
   ApiPublicDataRoute: typeof ApiPublicDataRoute
 }
@@ -398,6 +411,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOsPdfRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clientes_/$id': {
+      id: '/clientes_/$id'
+      path: '/clientes/$id'
+      fullPath: '/clientes/$id'
+      preLoaderRoute: typeof ClientesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/os_/$id': {
       id: '/os_/$id'
       path: '/os/$id'
@@ -433,6 +453,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsuariosRoute: UsuariosRoute,
   VeiculosRoute: VeiculosRoute,
   ApiOsPdfRoute: ApiOsPdfRoute,
+  ClientesIdRoute: ClientesIdRoute,
   OsIdRoute: OsIdRoute,
   ApiPublicDataRoute: ApiPublicDataRoute,
 }
