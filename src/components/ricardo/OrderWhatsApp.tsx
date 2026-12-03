@@ -43,25 +43,9 @@ export function OrderWhatsApp({ order, customer, vehicle, dirty = false, isQuote
       const mensagem = formatarMensagemOS(order, customer, vehicle, isQuote);
       const urlWhats = whatsappUrl(customer['telefone'], mensagem);
 
-      const file = new File([blob], filename, { type: 'application/pdf' });
-
-      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `${isQuote ? 'Orçamento' : 'OS'} #${order['numero']} - Ricardo Rodas`,
-            text: mensagem,
-          });
-          toast.success('Compartilhamento aberto.');
-          return;
-        } catch (shareErr) {
-          if ((shareErr as Error).name === 'AbortError') return;
-        }
-      }
-
       await deliverFile(blob, filename);
       window.open(urlWhats, '_blank', 'noopener,noreferrer');
-      toast.success('WhatsApp aberto e PDF baixado para anexar na conversa!');
+      toast.success('WhatsApp aberto e PDF baixado para anexar!');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao preparar WhatsApp.');
     } finally {

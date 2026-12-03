@@ -118,7 +118,7 @@ export async function handleData(request:Request) {
     const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
    }else if(c==='ordens'){
     if(previous['finalizada'])throw new Error('OS finalizada não pode ser convertida em orçamento.');
-    const counter=await db.get('contadores','orcamentos',tx);const n=Number(counter?record(counter)['valor']:0)+1;const quoteId=crypto.randomUUID();extra.push(db.write('contadores','orcamentos',{valor:n},counter));extra.push(db.write('orcamentos',quoteId,{...schemas.ordens.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid}));extra.push(db.delete('ordens',id,old));data={id:quoteId};
+    const counter=await db.get('contadores','orcamentos',tx);const n=Number(counter?record(counter)['valor']:0)+1;const quoteId=crypto.randomUUID();extra.push(db.write('contadores','orcamentos',{valor:n},counter));extra.push(db.write('orcamentos',quoteId,{...schemas.ordens.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid}));extra.push(db.delete('ordens',id,old));extra.push(db.write('auditoria',crypto.randomUUID(),{colecao:c,registroId:id,acao:input.action,usuarioId:uid,data:now}));return {writes:extra,result:{id:quoteId}};
    }else throw new Error('Ação inválida para esta coleção.');
   } else {
    data=schemas[c].parse({...input.data,id});
