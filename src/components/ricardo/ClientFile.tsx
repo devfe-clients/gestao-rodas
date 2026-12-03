@@ -8,7 +8,7 @@ import { moneyBR, dataBR, formatDocumento, totals, schemas, type RecordData } fr
 import { PageHeading, Status, EntityDialog } from './Page';
 import { NewOrderDialog } from './Management';
 import { VehicleHistory } from './VehicleHistory';
-import { whatsappUrl } from '@/lib/ricardo/whatsapp';
+import { whatsappUrl } from './whatsapp';
 
 export function ClientFile({ id }: { id: string }) {
   const store = useStore();
@@ -89,7 +89,7 @@ export function ClientFile({ id }: { id: string }) {
               <span className="text-xs text-muted-foreground block">Endereço</span>
               <span>{String(cliente['endereco'] || '—')}</span>
             </div>
-            {cliente['observacoes'] && (
+            {Boolean(cliente['observacoes']) && (
               <div className="md:col-span-3">
                 <span className="text-xs text-muted-foreground block">Observações</span>
                 <p className="text-xs bg-muted/40 p-2 rounded">{String(cliente['observacoes'])}</p>

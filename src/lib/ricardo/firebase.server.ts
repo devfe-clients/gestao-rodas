@@ -32,6 +32,7 @@ class Firestore {
  async list(c:string):Promise<RecordData[]>{let next='';const out:RecordData[]=[];do{const r=await this.call(`/${c}?pageSize=300${next?`&pageToken=${encodeURIComponent(next)}`:''}`);out.push(...((r?.documents??[]) as Doc[]).map(record));next=r?.nextPageToken??'';}while(next);return out.filter(r=>r['arquivado']!==true);}
  async recent(c:string,field:string,limit:number):Promise<RecordData[]>{const r=await this.call(':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:{from:[{collectionId:c}],orderBy:[{field:{fieldPath:field},direction:'DESCENDING'}],limit}})}) as {document?:Doc}[]|null;return (r??[]).flatMap(x=>x.document?[record(x.document)]:[]);}
  write(c:string,id:string,data:Record<string,unknown>,existing?:Doc|null){return {update:{name:`${this.root}/${c}/${id}`,fields:fields(data)},currentDocument:existing?.updateTime?{updateTime:existing.updateTime}:{exists:false}};}
+ delete(c:string,id:string,existing?:Doc|RecordData|null){return {delete:`${this.root}/${c}/${id}`,currentDocument:(existing&&'updateTime' in existing&&typeof existing.updateTime==='string')?{updateTime:existing.updateTime}:{exists:true}};}
  async transaction<T>(fn:(tx:string)=>Promise<{writes:unknown[];result:T}>):Promise<T>{const start=await this.call(':beginTransaction',{method:'POST',body:JSON.stringify({options:{readWrite:{}}})});const tx=start.transaction;try{const {writes,result}=await fn(tx);await this.call(':commit',{method:'POST',body:JSON.stringify({transaction:tx,writes})});return result;}catch(e){await this.call(':rollback',{method:'POST',body:JSON.stringify({transaction:tx})}).catch(()=>undefined);throw e;}}
 }
 async function identityCall(db:Firestore,path:string,body:unknown){
@@ -117,7 +118,7 @@ export async function handleData(request:Request) {
     const counter=await db.get('contadores','ordens',tx);const n=Number(counter?record(counter)['valor']:0)+1;const orderId=crypto.randomUUID();extra.push(db.write('contadores','ordens',{valor:n},counter));extra.push(db.write('ordens',orderId,{...schemas.orcamentos.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid,orcamentoId:id}));data={...previous,ordemId:orderId};
    }else if(c==='ordens'){
     if(previous['finalizada'])throw new Error('OS finalizada não pode ser convertida em orçamento.');
-    const counter=await db.get('contadores','orcamentos',tx);const n=Number(counter?record(counter)['valor']:0)+1;const quoteId=crypto.randomUUID();extra.push(db.write('contadores','orcamentos',{valor:n},counter));extra.push(db.write('orcamentos',quoteId,{...schemas.ordens.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid}));extra.push(db.delete('ordens',id,previous));data={id:quoteId};
+    const counter=await db.get('contadores','orcamentos',tx);const n=Number(counter?record(counter)['valor']:0)+1;const quoteId=crypto.randomUUID();extra.push(db.write('contadores','orcamentos',{valor:n},counter));extra.push(db.write('orcamentos',quoteId,{...schemas.ordens.parse(previous),numero:String(n).padStart(4,'0'),status:'Aguardando',criadoEm:now,criadoPor:uid}));extra.push(db.delete('ordens',id,old));data={id:quoteId};
    }else throw new Error('Ação inválida para esta coleção.');
   } else {
    data=schemas[c].parse({...input.data,id});

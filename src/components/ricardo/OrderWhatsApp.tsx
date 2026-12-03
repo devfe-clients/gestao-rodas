@@ -4,15 +4,15 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { deliverFile } from '@/lib/ricardo/download';
 import { authHeaders } from '@/lib/ricardo/firebase-browser';
-import { whatsappUrl, formatarMensagemOS } from '@/lib/ricardo/whatsapp';
+import { whatsappUrl, formatarMensagemOS } from './whatsapp';
 import type { RecordData } from '@/lib/ricardo/model';
 
 interface OrderWhatsAppProps {
   order: RecordData;
-  customer?: RecordData;
-  vehicle?: RecordData;
-  dirty?: boolean;
-  isQuote?: boolean;
+  customer?: RecordData | undefined;
+  vehicle?: RecordData | undefined;
+  dirty?: boolean | undefined;
+  isQuote?: boolean | undefined;
 }
 
 export function OrderWhatsApp({ order, customer, vehicle, dirty = false, isQuote = false }: OrderWhatsAppProps) {
