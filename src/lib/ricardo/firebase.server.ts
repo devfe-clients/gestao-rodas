@@ -96,9 +96,15 @@ export async function handleData(request:Request) {
    else{id=await provisionAuthUser(db,u.email,u.nome,senha);novoUsuario=true;}
   }
  }
- return db.transaction(async tx=>{
+ return db.transaction<RecordData>(async tx=>{
   const old=await db.get(c,id,tx);const previous=old?record(old):null;const now=new Date().toISOString();let data:Record<string,unknown>;const extra:unknown[]=[];
-  if(input.action==='delete'){if(!previous)throw new Error('Registro não encontrado.');if(['ordens','lancamentos'].includes(c))throw new Error('Registros de OS e financeiro devem ser preservados.');if(c==='estoque'){const emCompra=(await db.list('compras')).some(x=>x['produtoId']===id&&x['status']==='Pedido');const emOS=(await db.list('ordens')).some(x=>x['finalizada']!==true&&Array.isArray(x['itens'])&&(x['itens'] as {produtoId?:string}[]).some(i=>i.produtoId===id));if(emCompra||emOS)throw new Error('Este produto está em uma compra pendente ou em uma OS em aberto. Conclua ou ajuste antes de excluir.');}if(c==='categorias'){if((await db.list('categorias')).length<=1)throw new Error('Mantenha ao menos uma categoria cadastrada.');const emUso=(await db.list('estoque')).filter(p=>p['categoria']===previous['nome']).length;if(emUso>0)throw new Error(`Há ${emUso} produto(s) nesta categoria. Mude-os de categoria antes de remover.`);}data={...previous,arquivado:true};}
+  if(input.action==='delete'){
+   if(!previous)throw new Error('Registro não encontrado.');
+   if(c==='estoque'){const emCompra=(await db.list('compras')).some(x=>x['produtoId']===id&&x['status']==='Pedido');const emOS=(await db.list('ordens')).some(x=>x['finalizada']!==true&&Array.isArray(x['itens'])&&(x['itens'] as {produtoId?:string}[]).some(i=>i.produtoId===id));if(emCompra||emOS)throw new Error('Este produto está em uma compra pendente ou em uma OS em aberto. Conclua ou ajuste antes de excluir.');}
+   if(c==='categorias'){if((await db.list('categorias')).length<=1)throw new Error('Mantenha ao menos uma categoria cadastrada.');const emUso=(await db.list('estoque')).filter(p=>p['categoria']===previous['nome']).length;if(emUso>0)throw new Error(`Há ${emUso} produto(s) nesta categoria. Mude-os de categoria antes de remover.`);}
+   if(c==='usuarios'){const ativos=(await db.list('usuarios')).filter(u=>u['ativo']===true&&u.id!==id);if(ativos.length===0)throw new Error('Não é possível remover o único usuário ativo do sistema.');}
+   extra.push(db.delete(c,id,old));extra.push(db.write('auditoria',crypto.randomUUID(),{colecao:c,registroId:id,acao:'delete',usuarioId:uid,data:now}));return {writes:extra,result:{id,removido:true}};
+  }
   else if(input.action==='finalize') {
    if(c!=='ordens'||!previous)throw new Error('OS não encontrada.'); if(previous['finalizada']===true)return {writes:[],result:previous};
    const order=schemas.ordens.parse(previous); const lines=[];const quantities=new Map<string,number>();

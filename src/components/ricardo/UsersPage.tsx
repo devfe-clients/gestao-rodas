@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Pencil, Save } from 'lucide-react';
+import { Plus, Pencil, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -152,7 +152,7 @@ export function UsersPage() {
                 <td>{String(u['email'] ?? '')}</td>
                 <td>{perfis[String(u['perfil'])] ?? String(u['perfil'] ?? '')}</td>
                 <td>{u['ativo'] === true ? 'Ativo' : 'Inativo'}</td>
-                <td>
+                <td className="row-actions">
                   <Button
                     size="icon"
                     variant="ghost"
@@ -161,6 +161,26 @@ export function UsersPage() {
                   >
                     <Pencil />
                   </Button>
+                  {!u['ativo'] && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      aria-label={`Excluir usuário ${String(u['nome'] ?? '')}`}
+                      onClick={async () => {
+                        if (confirm(`Deseja remover o usuário ${String(u['nome'] ?? '')}?`)) {
+                          try {
+                            await store.action('usuarios', u.id, 'delete');
+                            toast.success('Usuário removido.');
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          }
+                        }
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -229,10 +249,33 @@ export function UsersPage() {
                 />
                 Usuário ativo
               </label>
-              <Button type="submit" disabled={saving}>
-                <Save />
-                {saving ? 'Salvando...' : 'Salvar'}
-              </Button>
+              <div className="flex justify-between items-center gap-2">
+                {!form.novo && !form.ativo && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={async () => {
+                      if (confirm(`Deseja remover o usuário ${form.nome}?`)) {
+                        try {
+                          await store.action('usuarios', form.id, 'delete');
+                          toast.success('Usuário removido.');
+                          setForm(null);
+                        } catch (err) {
+                          toast.error((err as Error).message);
+                        }
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                    Excluir
+                  </Button>
+                )}
+                <Button type="submit" disabled={saving} className="ml-auto">
+                  <Save />
+                  {saving ? 'Salvando...' : 'Salvar'}
+                </Button>
+              </div>
             </form>
           )}
         </DialogContent>
